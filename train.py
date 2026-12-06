@@ -58,9 +58,22 @@ def main():
         "room_type"
     ]
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
-    )
+    df["snapshot_date"] = pd.to_datetime(df["snapshot_date"])
+
+    train = df[df["snapshot_date"] == "2026-03-21"]
+    val = df[df["snapshot_date"] == "2026-06-19"]
+    test = df[df["snapshot_date"] == "2026-09-17"]
+
+    drop_cols = ["listing_id", "snapshot_date", "price"]
+
+    X_train = train.drop(columns=drop_cols)
+    y_train = train["price"]
+
+    X_val = val.drop(columns=drop_cols)
+    y_val = val["price"]
+
+    X_test = test.drop(columns=drop_cols)
+    y_test = test["price"]
 
     preprocessor = ColumnTransformer([
         ("num", SimpleImputer(strategy="median"), numeric_features),
