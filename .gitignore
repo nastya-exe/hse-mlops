@@ -14,3 +14,9 @@ artifacts/
 
 .DS_Store
 Thumbs.db
+
+# MLflow
+mlruns/
+mlartifacts/
+mlflow.db
+mlflow.db-*
