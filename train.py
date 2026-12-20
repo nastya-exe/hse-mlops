@@ -7,7 +7,6 @@ import pandas as pd
 import numpy as np
 
 from dotenv import load_dotenv
-from sklearn.model_selection import train_test_split
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.compose import ColumnTransformer
@@ -33,15 +32,7 @@ def read_s3_csv():
     return pd.read_csv(response["Body"], dtype={"listing_id": str})
 
 
-def main():
-    load_dotenv()
-
-    df = read_s3_csv()
-    print("Размер данных:", df.shape)
-
-    X = df.drop(columns=["listing_id", "snapshot_date", "price"])
-    y = df["price"]
-
+def create_pipeline(n_estimators=100, max_depth=None):
     numeric_features = [
         "latitude",
         "longitude",
@@ -58,23 +49,6 @@ def main():
         "room_type"
     ]
 
-    df["snapshot_date"] = pd.to_datetime(df["snapshot_date"])
-
-    train = df[df["snapshot_date"] == "2026-03-21"]
-    val = df[df["snapshot_date"] == "2026-06-19"]
-    test = df[df["snapshot_date"] == "2026-09-17"]
-
-    drop_cols = ["listing_id", "snapshot_date", "price"]
-
-    X_train = train.drop(columns=drop_cols)
-    y_train = train["price"]
-
-    X_val = val.drop(columns=drop_cols)
-    y_val = val["price"]
-
-    X_test = test.drop(columns=drop_cols)
-    y_test = test["price"]
-
     preprocessor = ColumnTransformer([
         ("num", SimpleImputer(strategy="median"), numeric_features),
         ("cat", OneHotEncoder(
@@ -83,14 +57,37 @@ def main():
         ), categorical_features)
     ])
 
-    pipeline = Pipeline([
+    return Pipeline([
         ("preprocessor", preprocessor),
         ("model", RandomForestRegressor(
-            n_estimators=100,
+            n_estimators=n_estimators,
+            max_depth=max_depth,
             random_state=42,
             n_jobs=-1
         ))
     ])
+
+
+def main():
+    load_dotenv()
+
+    df = read_s3_csv()
+    print("Размер данных:", df.shape)
+
+    df["snapshot_date"] = pd.to_datetime(df["snapshot_date"])
+
+    train = df[df["snapshot_date"] == "2026-03-21"]
+    test = df[df["snapshot_date"] == "2026-09-17"]
+
+    drop_cols = ["listing_id", "snapshot_date", "price"]
+
+    X_train = train.drop(columns=drop_cols)
+    y_train = train["price"]
+
+    X_test = test.drop(columns=drop_cols)
+    y_test = test["price"]
+
+    pipeline = create_pipeline()
 
     pipeline.fit(X_train, y_train)
     y_pred = pipeline.predict(X_test)
